@@ -1,0 +1,1983 @@
+{
+    "$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "factoryName": {
+            "type": "string",
+            "metadata": "Data Factory name",
+            "defaultValue": "testadf1396"
+        },
+        "LS_Key_Vault_properties_typeProperties_baseUrl": {
+            "type": "string",
+            "defaultValue": "https://testkeyvault1268.vault.azure.net/"
+        },
+        "LS_SA_adlsgen2_properties_typeProperties_url": {
+            "type": "string",
+            "defaultValue": "https://teststorgaeaccoutnt.dfs.core.windows.net"
+        },
+        "LS_OnpremVM_properties_typeProperties_server": {
+            "type": "string",
+            "defaultValue": "testvmonpremsr"
+        },
+        "LS_OnpremVM_properties_typeProperties_database": {
+            "type": "string",
+            "defaultValue": "myproject"
+        },
+        "LS_OnpremVM_properties_typeProperties_userName": {
+            "type": "string",
+            "defaultValue": "mohit"
+        }
+    },
+    "variables": {
+        "factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+    },
+    "resources": [
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_lookup_activity_onprem_to_bronze')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_OnpremVM",
+                    "type": "LinkedServiceReference"
+                },
+                "annotations": [],
+                "type": "SqlServerTable",
+                "schema": [],
+                "typeProperties": {}
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_OnpremVM')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_copy_source_acivitity_onprem_to_bronze')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_OnpremVM",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "sourceschema": {
+                        "type": "string"
+                    },
+                    "sourcetable": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "SqlServerTable",
+                "schema": [],
+                "typeProperties": {
+                    "schema": {
+                        "value": "@dataset().sourceschema",
+                        "type": "Expression"
+                    },
+                    "table": {
+                        "value": "@dataset().sourcetable",
+                        "type": "Expression"
+                    }
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_OnpremVM')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_copy_sink_activity_onprem_to_bronze')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "folder": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "@{dataset().folder}/@{formatDateTime(utcNow(),'yyyy')}/@{formatDateTime(utcNow(),'MM')}/@{formatDateTime(utcNow(),'dd')}",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "bronze"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": []
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_Source_CUST')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "cust_ds_p": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "cust/@{formatDateTime(dataset().cust_ds_p, 'yyyy')}/@{formatDateTime(dataset().cust_ds_p, 'MM')}/@{formatDateTime(dataset().cust_ds_p, 'dd')}",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "bronze"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "cid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "cname",
+                        "type": "String"
+                    },
+                    {
+                        "name": "clocation",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_Cust_Sink')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "sinkdata": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "cust/@{formatDateTime(utcNow(),'yyyy')}/@{formatDateTime(utcNow(),'MM')}/@{formatDateTime(utcNow(),'dd')}",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "silver"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": []
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_Source_Order')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "dfp_order_source": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "orders/@{formatDateTime(dataset().dfp_order_source,'yyyy')}/@{formatDateTime(dataset().dfp_order_source,'MM')}/@{formatDateTime(dataset().dfp_order_source,'dd')}/",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "bronze"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "oid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "ordername",
+                        "type": "String"
+                    },
+                    {
+                        "name": "cid",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_Sink_orders_toSilver')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "porder": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "orders/@{formatDateTime(utcNow(),'yyyy')}/@{formatDateTime(utcNow(),'MM')}/@{formatDateTime(utcNow(),'dd')}",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "silver"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "cid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "cname",
+                        "type": "String"
+                    },
+                    {
+                        "name": "clocation",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_Source_EMP')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "pEmp": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "emp/@{formatDateTime(dataset().pEmp, 'yyyy')}/@{formatDateTime(dataset().pEmp, 'MM')}/@{formatDateTime(dataset().pEmp, 'dd')}",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "bronze"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "empid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "empname",
+                        "type": "String"
+                    },
+                    {
+                        "name": "empsalary",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_sink_emp_toSilver')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "pemp_sink": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "emp/@{formatDateTime(utcNow(),'yyyy')}/@{formatDateTime(utcNow(),'MM')}/@{formatDateTime(utcNow(),'dd')}",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "silver"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "cid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "cname",
+                        "type": "String"
+                    },
+                    {
+                        "name": "clocation",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_Source_Discount')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "p_ds_discount": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "discounts/@{formatDateTime(dataset().p_ds_discount,'yyyy')}/@{formatDateTime(dataset().p_ds_discount,'MM')}/@{formatDateTime(dataset().p_ds_discount,'dd')}",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "bronze"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "cid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "discount",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_sink_discounts')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "psinkdiscounts": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "discounts/@{formatDateTime(utcNow(),'yyyy')}/@{formatDateTime(utcNow(),'MM')}/@{formatDateTime(utcNow(),'dd')}",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "silver"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "cid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "cname",
+                        "type": "String"
+                    },
+                    {
+                        "name": "clocation",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_source_Silver_orders')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "plSourceSGOrders": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "orders/@{formatDateTime(dataset().plSourceSGOrders,'yyyy')}/@{formatDateTime(dataset().plSourceSGOrders,'MM')}/@{formatDateTime(dataset().plSourceSGOrders,'dd')}",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "silver"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "oid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "ordername",
+                        "type": "String"
+                    },
+                    {
+                        "name": "cid",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_SLtoGold_Sink')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "@concat('dimcust')",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "gold"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": []
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_DF_Source_silver_cust')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "parameters": {
+                    "plSourceSGCust": {
+                        "type": "string"
+                    }
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "cust/@{formatDateTime(dataset().plSourceSGCust,'yyyy')}/@{formatDateTime(dataset().plSourceSGCust,'MM')}/@{formatDateTime(dataset().plSourceSGCust,'dd')}",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "silver"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "cid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "cname",
+                        "type": "String"
+                    },
+                    {
+                        "name": "clocation",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_sql_onpresm_finaldestination')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_OnpremVM",
+                    "type": "LinkedServiceReference"
+                },
+                "annotations": [],
+                "type": "SqlServerTable",
+                "schema": [],
+                "typeProperties": {
+                    "schema": "dbo",
+                    "table": "dimcust"
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_OnpremVM')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DS_GOLD_SINK_Copy')]",
+            "type": "Microsoft.DataFactory/factories/datasets",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "linkedServiceName": {
+                    "referenceName": "LS_SA_adlsgen2",
+                    "type": "LinkedServiceReference"
+                },
+                "annotations": [],
+                "type": "DelimitedText",
+                "typeProperties": {
+                    "location": {
+                        "type": "AzureBlobFSLocation",
+                        "folderPath": {
+                            "value": "dimcust",
+                            "type": "Expression"
+                        },
+                        "fileSystem": "gold"
+                    },
+                    "columnDelimiter": ",",
+                    "escapeChar": "\\",
+                    "firstRowAsHeader": true,
+                    "quoteChar": "\""
+                },
+                "schema": [
+                    {
+                        "name": "cid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "cname",
+                        "type": "String"
+                    },
+                    {
+                        "name": "clocation",
+                        "type": "String"
+                    },
+                    {
+                        "name": "oid",
+                        "type": "String"
+                    },
+                    {
+                        "name": "ordername",
+                        "type": "String"
+                    }
+                ]
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/LS_Key_Vault')]",
+            "type": "Microsoft.DataFactory/factories/linkedServices",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "annotations": [],
+                "type": "AzureKeyVault",
+                "typeProperties": {
+                    "baseUrl": "[parameters('LS_Key_Vault_properties_typeProperties_baseUrl')]"
+                }
+            },
+            "dependsOn": []
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/LS_SA_adlsgen2')]",
+            "type": "Microsoft.DataFactory/factories/linkedServices",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "annotations": [],
+                "type": "AzureBlobFS",
+                "typeProperties": {
+                    "url": "[parameters('LS_SA_adlsgen2_properties_typeProperties_url')]",
+                    "accountKey": {
+                        "type": "AzureKeyVaultSecret",
+                        "store": {
+                            "referenceName": "LS_Key_Vault",
+                            "type": "LinkedServiceReference"
+                        },
+                        "secretName": "teststorageaccount"
+                    }
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/linkedServices/LS_Key_Vault')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/LS_OnpremVM')]",
+            "type": "Microsoft.DataFactory/factories/linkedServices",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "annotations": [],
+                "type": "SqlServer",
+                "typeProperties": {
+                    "server": "[parameters('LS_OnpremVM_properties_typeProperties_server')]",
+                    "database": "[parameters('LS_OnpremVM_properties_typeProperties_database')]",
+                    "encrypt": "mandatory",
+                    "trustServerCertificate": true,
+                    "authenticationType": "SQL",
+                    "userName": "[parameters('LS_OnpremVM_properties_typeProperties_userName')]",
+                    "password": {
+                        "type": "AzureKeyVaultSecret",
+                        "store": {
+                            "referenceName": "LS_Key_Vault",
+                            "type": "LinkedServiceReference"
+                        },
+                        "secretName": "vmonpremser"
+                    }
+                },
+                "connectVia": {
+                    "referenceName": "self-IR",
+                    "type": "IntegrationRuntimeReference"
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/integrationRuntimes/self-IR')]",
+                "[concat(variables('factoryId'), '/linkedServices/LS_Key_Vault')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/self-IR')]",
+            "type": "Microsoft.DataFactory/factories/integrationRuntimes",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "type": "SelfHosted",
+                "typeProperties": {}
+            },
+            "dependsOn": []
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DF_CUST')]",
+            "type": "Microsoft.DataFactory/factories/dataflows",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "type": "MappingDataFlow",
+                "typeProperties": {
+                    "sources": [
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_Source_CUST",
+                                "type": "DatasetReference"
+                            },
+                            "name": "cust"
+                        }
+                    ],
+                    "sinks": [
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_Cust_Sink",
+                                "type": "DatasetReference"
+                            },
+                            "name": "sink1",
+                            "rejectedDataLinkedService": {
+                                "referenceName": "LS_SA_adlsgen2",
+                                "type": "LinkedServiceReference"
+                            }
+                        }
+                    ],
+                    "transformations": [
+                        {
+                            "name": "window"
+                        },
+                        {
+                            "name": "filter1"
+                        },
+                        {
+                            "name": "select1"
+                        }
+                    ],
+                    "scriptLines": [
+                        "parameters{",
+                        "     PL_para_Cust as string",
+                        "}",
+                        "source(output(",
+                        "          cid as short,",
+                        "          cname as string,",
+                        "          clocation as string",
+                        "     ),",
+                        "     allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     ignoreNoFilesFound: false,",
+                        "     partitionBy('hash', 1)) ~> cust",
+                        "cust window(over(cid,",
+                        "          cname,",
+                        "          clocation),",
+                        "     asc(cid, true),",
+                        "     rownumber = rowNumber(),",
+                        "     partitionBy('hash', 1)) ~> window",
+                        "window filter(equals(rownumber, 1),",
+                        "     partitionBy('hash', 1)) ~> filter1",
+                        "filter1 select(mapColumn(",
+                        "          cid,",
+                        "          cname,",
+                        "          clocation",
+                        "     ),",
+                        "     partitionBy('hash', 1),",
+                        "     skipDuplicateMapInputs: true,",
+                        "     skipDuplicateMapOutputs: true) ~> select1",
+                        "select1 sink(allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     umask: 0022,",
+                        "     preCommands: [],",
+                        "     postCommands: [],",
+                        "     skipDuplicateMapInputs: true,",
+                        "     skipDuplicateMapOutputs: true,",
+                        "     partitionBy('hash', 1)) ~> sink1"
+                    ]
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_DF_Source_CUST')]",
+                "[concat(variables('factoryId'), '/datasets/DS_DF_Cust_Sink')]",
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DF_ORDER')]",
+            "type": "Microsoft.DataFactory/factories/dataflows",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "type": "MappingDataFlow",
+                "typeProperties": {
+                    "sources": [
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_Source_Order",
+                                "type": "DatasetReference"
+                            },
+                            "name": "source1"
+                        }
+                    ],
+                    "sinks": [
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_Sink_orders_toSilver",
+                                "type": "DatasetReference"
+                            },
+                            "name": "sink1",
+                            "rejectedDataLinkedService": {
+                                "referenceName": "LS_SA_adlsgen2",
+                                "type": "LinkedServiceReference"
+                            }
+                        }
+                    ],
+                    "transformations": [
+                        {
+                            "name": "filterorder"
+                        }
+                    ],
+                    "scriptLines": [
+                        "parameters{",
+                        "     df_para_order as string",
+                        "}",
+                        "source(output(",
+                        "          oid as integer,",
+                        "          ordername as string,",
+                        "          cid as integer",
+                        "     ),",
+                        "     allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     ignoreNoFilesFound: false,",
+                        "     partitionBy('hash', 1)) ~> source1",
+                        "source1 filter(not(isNull(ordername)),",
+                        "     partitionBy('hash', 1)) ~> filterorder",
+                        "filterorder sink(allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     input(",
+                        "          cid as string,",
+                        "          cname as string,",
+                        "          clocation as string",
+                        "     ),",
+                        "     umask: 0022,",
+                        "     preCommands: [],",
+                        "     postCommands: [],",
+                        "     skipDuplicateMapInputs: true,",
+                        "     skipDuplicateMapOutputs: true,",
+                        "     partitionBy('hash', 1)) ~> sink1"
+                    ]
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_DF_Source_Order')]",
+                "[concat(variables('factoryId'), '/datasets/DS_DF_Sink_orders_toSilver')]",
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DF_EMP')]",
+            "type": "Microsoft.DataFactory/factories/dataflows",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "type": "MappingDataFlow",
+                "typeProperties": {
+                    "sources": [
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_Source_EMP",
+                                "type": "DatasetReference"
+                            },
+                            "name": "source1"
+                        }
+                    ],
+                    "sinks": [
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_sink_emp_toSilver",
+                                "type": "DatasetReference"
+                            },
+                            "name": "sink3",
+                            "rejectedDataLinkedService": {
+                                "referenceName": "LS_SA_adlsgen2",
+                                "type": "LinkedServiceReference"
+                            }
+                        }
+                    ],
+                    "transformations": [],
+                    "scriptLines": [
+                        "parameters{",
+                        "     df_para_EMP as string",
+                        "}",
+                        "source(output(",
+                        "          empid as integer,",
+                        "          empname as string,",
+                        "          empsalary as string",
+                        "     ),",
+                        "     allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     ignoreNoFilesFound: false,",
+                        "     partitionBy('hash', 1)) ~> source1",
+                        "source1 sink(allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     input(",
+                        "          cid as string,",
+                        "          cname as string,",
+                        "          clocation as string",
+                        "     ),",
+                        "     umask: 0022,",
+                        "     preCommands: [],",
+                        "     postCommands: [],",
+                        "     skipDuplicateMapInputs: true,",
+                        "     skipDuplicateMapOutputs: true,",
+                        "     partitionBy('hash', 1)) ~> sink3"
+                    ]
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_DF_Source_EMP')]",
+                "[concat(variables('factoryId'), '/datasets/DS_DF_sink_emp_toSilver')]",
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/DF_DISCOUNTS')]",
+            "type": "Microsoft.DataFactory/factories/dataflows",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "type": "MappingDataFlow",
+                "typeProperties": {
+                    "sources": [
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_Source_Discount",
+                                "type": "DatasetReference"
+                            },
+                            "name": "source1"
+                        }
+                    ],
+                    "sinks": [
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_sink_discounts",
+                                "type": "DatasetReference"
+                            },
+                            "name": "sink1",
+                            "rejectedDataLinkedService": {
+                                "referenceName": "LS_SA_adlsgen2",
+                                "type": "LinkedServiceReference"
+                            }
+                        }
+                    ],
+                    "transformations": [],
+                    "scriptLines": [
+                        "parameters{",
+                        "     pl_discounts as string",
+                        "}",
+                        "source(output(",
+                        "          cid as string,",
+                        "          discount as string",
+                        "     ),",
+                        "     allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     ignoreNoFilesFound: false,",
+                        "     partitionBy('hash', 1)) ~> source1",
+                        "source1 sink(allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     input(",
+                        "          cid as string,",
+                        "          cname as string,",
+                        "          clocation as string",
+                        "     ),",
+                        "     umask: 0022,",
+                        "     preCommands: [],",
+                        "     postCommands: [],",
+                        "     skipDuplicateMapInputs: true,",
+                        "     skipDuplicateMapOutputs: true,",
+                        "     partitionBy('hash', 1)) ~> sink1"
+                    ]
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_DF_Source_Discount')]",
+                "[concat(variables('factoryId'), '/datasets/DS_DF_sink_discounts')]",
+                "[concat(variables('factoryId'), '/linkedServices/LS_SA_adlsgen2')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/Final_Silver_toGOLD')]",
+            "type": "Microsoft.DataFactory/factories/dataflows",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "type": "MappingDataFlow",
+                "typeProperties": {
+                    "sources": [
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_Source_silver_cust",
+                                "type": "DatasetReference"
+                            },
+                            "name": "source2"
+                        },
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_source_Silver_orders",
+                                "type": "DatasetReference"
+                            },
+                            "name": "source3"
+                        }
+                    ],
+                    "sinks": [
+                        {
+                            "dataset": {
+                                "referenceName": "DS_DF_SLtoGold_Sink",
+                                "type": "DatasetReference"
+                            },
+                            "name": "sink1"
+                        }
+                    ],
+                    "transformations": [
+                        {
+                            "name": "join1"
+                        },
+                        {
+                            "name": "select1"
+                        }
+                    ],
+                    "scriptLines": [
+                        "parameters{",
+                        "     plSLtoGOLD as string",
+                        "}",
+                        "source(output(",
+                        "          cid as string,",
+                        "          cname as string,",
+                        "          clocation as string",
+                        "     ),",
+                        "     allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     ignoreNoFilesFound: false,",
+                        "     partitionBy('hash', 1)) ~> source2",
+                        "source(output(",
+                        "          oid as string,",
+                        "          ordername as string,",
+                        "          cid as string",
+                        "     ),",
+                        "     allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     ignoreNoFilesFound: false,",
+                        "     partitionBy('hash', 1)) ~> source3",
+                        "source2, source3 join(source2@cid == source3@cid,",
+                        "     joinType:'inner',",
+                        "     matchType:'exact',",
+                        "     ignoreSpaces: false,",
+                        "     partitionBy('hash', 1),",
+                        "     broadcast: 'auto')~> join1",
+                        "join1 select(mapColumn(",
+                        "          cid = source2@cid,",
+                        "          cname,",
+                        "          clocation,",
+                        "          oid,",
+                        "          ordername",
+                        "     ),",
+                        "     partitionBy('hash', 1),",
+                        "     skipDuplicateMapInputs: true,",
+                        "     skipDuplicateMapOutputs: true) ~> select1",
+                        "select1 sink(allowSchemaDrift: true,",
+                        "     validateSchema: false,",
+                        "     umask: 0022,",
+                        "     preCommands: [],",
+                        "     postCommands: [],",
+                        "     skipDuplicateMapInputs: true,",
+                        "     skipDuplicateMapOutputs: true) ~> sink1"
+                    ]
+                }
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_DF_Source_silver_cust')]",
+                "[concat(variables('factoryId'), '/datasets/DS_DF_source_Silver_orders')]",
+                "[concat(variables('factoryId'), '/datasets/DS_DF_SLtoGold_Sink')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_onpremVm_to_bronze_1')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "lookup_onprem_to_Bronze",
+                        "type": "Lookup",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "source": {
+                                "type": "SqlServerSource",
+                                "sqlReaderQuery": "select * from metadata where status <> 'succeeded'",
+                                "queryTimeout": "02:00:00",
+                                "partitionOption": "None"
+                            },
+                            "dataset": {
+                                "referenceName": "DS_lookup_activity_onprem_to_bronze",
+                                "type": "DatasetReference",
+                                "parameters": {}
+                            },
+                            "firstRowOnly": false
+                        }
+                    },
+                    {
+                        "name": "ForEach_Onprem_to_Bronze",
+                        "type": "ForEach",
+                        "dependsOn": [
+                            {
+                                "activity": "lookup_onprem_to_Bronze",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "userProperties": [],
+                        "typeProperties": {
+                            "items": {
+                                "value": "@activity('lookup_onprem_to_Bronze').output.value",
+                                "type": "Expression"
+                            },
+                            "isSequential": true,
+                            "activities": [
+                                {
+                                    "name": "Copy data1",
+                                    "type": "Copy",
+                                    "dependsOn": [],
+                                    "policy": {
+                                        "timeout": "0.12:00:00",
+                                        "retry": 0,
+                                        "retryIntervalInSeconds": 30,
+                                        "secureOutput": false,
+                                        "secureInput": false
+                                    },
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "source": {
+                                            "type": "SqlServerSource",
+                                            "queryTimeout": "02:00:00",
+                                            "partitionOption": "None"
+                                        },
+                                        "sink": {
+                                            "type": "DelimitedTextSink",
+                                            "storeSettings": {
+                                                "type": "AzureBlobFSWriteSettings"
+                                            },
+                                            "formatSettings": {
+                                                "type": "DelimitedTextWriteSettings",
+                                                "quoteAllText": true,
+                                                "fileExtension": ".csv"
+                                            }
+                                        },
+                                        "enableStaging": false,
+                                        "translator": {
+                                            "type": "TabularTranslator",
+                                            "typeConversion": true,
+                                            "typeConversionSettings": {
+                                                "allowDataTruncation": true,
+                                                "treatBooleanAsNumber": false
+                                            }
+                                        }
+                                    },
+                                    "inputs": [
+                                        {
+                                            "referenceName": "DS_copy_source_acivitity_onprem_to_bronze",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "sourceschema": {
+                                                    "value": "@item().sourceschma",
+                                                    "type": "Expression"
+                                                },
+                                                "sourcetable": {
+                                                    "value": "@item().sourcetable",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        }
+                                    ],
+                                    "outputs": [
+                                        {
+                                            "referenceName": "DS_copy_sink_activity_onprem_to_bronze",
+                                            "type": "DatasetReference",
+                                            "parameters": {
+                                                "folder": {
+                                                    "value": "@item().storagepath",
+                                                    "type": "Expression"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                {
+                                    "name": "Success_SP",
+                                    "type": "SqlServerStoredProcedure",
+                                    "dependsOn": [
+                                        {
+                                            "activity": "Copy data1",
+                                            "dependencyConditions": [
+                                                "Succeeded"
+                                            ]
+                                        }
+                                    ],
+                                    "policy": {
+                                        "timeout": "0.12:00:00",
+                                        "retry": 0,
+                                        "retryIntervalInSeconds": 30,
+                                        "secureOutput": false,
+                                        "secureInput": false
+                                    },
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "storedProcedureName": "[[dbo].[metadata_usp]",
+                                        "storedProcedureParameters": {
+                                            "stablename": {
+                                                "value": {
+                                                    "value": "@item().sourcetable",
+                                                    "type": "Expression"
+                                                },
+                                                "type": "String"
+                                            },
+                                            "status": {
+                                                "value": "Successded",
+                                                "type": "String"
+                                            }
+                                        }
+                                    },
+                                    "linkedServiceName": {
+                                        "referenceName": "LS_OnpremVM",
+                                        "type": "LinkedServiceReference"
+                                    }
+                                },
+                                {
+                                    "name": "Faild_SP",
+                                    "type": "SqlServerStoredProcedure",
+                                    "dependsOn": [
+                                        {
+                                            "activity": "Copy data1",
+                                            "dependencyConditions": [
+                                                "Failed"
+                                            ]
+                                        }
+                                    ],
+                                    "policy": {
+                                        "timeout": "0.12:00:00",
+                                        "retry": 0,
+                                        "retryIntervalInSeconds": 30,
+                                        "secureOutput": false,
+                                        "secureInput": false
+                                    },
+                                    "userProperties": [],
+                                    "typeProperties": {
+                                        "storedProcedureName": "[[dbo].[metadata_usp]",
+                                        "storedProcedureParameters": {
+                                            "stablename": {
+                                                "value": {
+                                                    "value": "@item().sourcetable",
+                                                    "type": "Expression"
+                                                },
+                                                "type": "String"
+                                            },
+                                            "status": {
+                                                "value": "Faild",
+                                                "type": "String"
+                                            }
+                                        }
+                                    },
+                                    "linkedServiceName": {
+                                        "referenceName": "LS_OnpremVM",
+                                        "type": "LinkedServiceReference"
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "Reset_SP",
+                        "type": "SqlServerStoredProcedure",
+                        "dependsOn": [
+                            {
+                                "activity": "ForEach_Onprem_to_Bronze",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "storedProcedureName": "[[dbo].[reset_status]"
+                        },
+                        "linkedServiceName": {
+                            "referenceName": "LS_OnpremVM",
+                            "type": "LinkedServiceReference"
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-01-20T17:46:00Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_lookup_activity_onprem_to_bronze')]",
+                "[concat(variables('factoryId'), '/linkedServices/LS_OnpremVM')]",
+                "[concat(variables('factoryId'), '/datasets/DS_copy_source_acivitity_onprem_to_bronze')]",
+                "[concat(variables('factoryId'), '/datasets/DS_copy_sink_activity_onprem_to_bronze')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_DF_Cust_2')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "Data_flow_Cust",
+                        "type": "ExecuteDataFlow",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "dataflow": {
+                                "referenceName": "DF_CUST",
+                                "type": "DataFlowReference",
+                                "parameters": {
+                                    "PL_para_Cust": {
+                                        "value": "'@{utcNow()}'",
+                                        "type": "Expression"
+                                    }
+                                },
+                                "datasetParameters": {
+                                    "cust": {
+                                        "cust_ds_p": "@utcNow()"
+                                    },
+                                    "sink1": {
+                                        "sinkdata": "@utcNow()"
+                                    }
+                                }
+                            },
+                            "staging": {},
+                            "compute": {
+                                "coreCount": 8,
+                                "computeType": "General"
+                            },
+                            "traceLevel": "Fine"
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-01-20T17:48:18Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/dataflows/DF_CUST')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_DF_Orders_3')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "Data flow1",
+                        "type": "ExecuteDataFlow",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "dataflow": {
+                                "referenceName": "DF_ORDER",
+                                "type": "DataFlowReference",
+                                "parameters": {
+                                    "df_para_order": {
+                                        "value": "'@{utcNow()}'",
+                                        "type": "Expression"
+                                    }
+                                },
+                                "datasetParameters": {
+                                    "source1": {
+                                        "dfp_order_source": {
+                                            "value": "@utcNow()",
+                                            "type": "Expression"
+                                        }
+                                    },
+                                    "sink1": {
+                                        "porder": {
+                                            "value": "@utcNow()",
+                                            "type": "Expression"
+                                        }
+                                    }
+                                }
+                            },
+                            "staging": {},
+                            "compute": {
+                                "coreCount": 8,
+                                "computeType": "General"
+                            },
+                            "traceLevel": "Fine"
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-01-20T18:10:59Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/dataflows/DF_ORDER')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_DF_EMP_4')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "Data flow1",
+                        "type": "ExecuteDataFlow",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "dataflow": {
+                                "referenceName": "DF_EMP",
+                                "type": "DataFlowReference",
+                                "parameters": {
+                                    "df_para_EMP": {
+                                        "value": "'@{utcNow()}'",
+                                        "type": "Expression"
+                                    }
+                                },
+                                "datasetParameters": {
+                                    "source1": {
+                                        "pEmp": {
+                                            "value": "@utcNow()",
+                                            "type": "Expression"
+                                        }
+                                    },
+                                    "sink3": {
+                                        "pemp_sink": {
+                                            "value": "@utcNow()",
+                                            "type": "Expression"
+                                        }
+                                    }
+                                }
+                            },
+                            "staging": {},
+                            "compute": {
+                                "coreCount": 8,
+                                "computeType": "General"
+                            },
+                            "traceLevel": "Fine"
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-01-20T18:27:47Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/dataflows/DF_EMP')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_gold_tosqldb_7')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "Copy data1",
+                        "type": "Copy",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "source": {
+                                "type": "DelimitedTextSource",
+                                "storeSettings": {
+                                    "type": "AzureBlobFSReadSettings",
+                                    "recursive": true,
+                                    "wildcardFileName": "*",
+                                    "enablePartitionDiscovery": false
+                                },
+                                "formatSettings": {
+                                    "type": "DelimitedTextReadSettings"
+                                }
+                            },
+                            "sink": {
+                                "type": "SqlServerSink",
+                                "writeBehavior": "insert",
+                                "sqlWriterUseTableLock": false,
+                                "tableOption": "autoCreate"
+                            },
+                            "enableStaging": false,
+                            "translator": {
+                                "type": "TabularTranslator",
+                                "typeConversion": true,
+                                "typeConversionSettings": {
+                                    "allowDataTruncation": true,
+                                    "treatBooleanAsNumber": false
+                                }
+                            }
+                        },
+                        "inputs": [
+                            {
+                                "referenceName": "DS_GOLD_SINK_Copy",
+                                "type": "DatasetReference",
+                                "parameters": {}
+                            }
+                        ],
+                        "outputs": [
+                            {
+                                "referenceName": "DS_sql_onpresm_finaldestination",
+                                "type": "DatasetReference",
+                                "parameters": {}
+                            }
+                        ]
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-01-20T19:20:37Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/datasets/DS_GOLD_SINK_Copy')]",
+                "[concat(variables('factoryId'), '/datasets/DS_sql_onpresm_finaldestination')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_DF_DISCOUNTS_5')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "Data flow1",
+                        "type": "ExecuteDataFlow",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "dataflow": {
+                                "referenceName": "DF_DISCOUNTS",
+                                "type": "DataFlowReference",
+                                "parameters": {
+                                    "pl_discounts": {
+                                        "value": "'@{utcNow()}'",
+                                        "type": "Expression"
+                                    }
+                                },
+                                "datasetParameters": {
+                                    "source1": {
+                                        "p_ds_discount": {
+                                            "value": "@utcNow()",
+                                            "type": "Expression"
+                                        }
+                                    },
+                                    "sink1": {
+                                        "psinkdiscounts": "@utcNow()"
+                                    }
+                                }
+                            },
+                            "staging": {},
+                            "compute": {
+                                "coreCount": 8,
+                                "computeType": "General"
+                            },
+                            "traceLevel": "Fine"
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-01-20T19:20:37Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/dataflows/DF_DISCOUNTS')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_DF_Silver_toGOLD_6')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "Data flow1",
+                        "type": "ExecuteDataFlow",
+                        "dependsOn": [],
+                        "policy": {
+                            "timeout": "0.12:00:00",
+                            "retry": 0,
+                            "retryIntervalInSeconds": 30,
+                            "secureOutput": false,
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "dataflow": {
+                                "referenceName": "Final_Silver_toGOLD",
+                                "type": "DataFlowReference",
+                                "parameters": {
+                                    "plSLtoGOLD": {
+                                        "value": "'@{utcNow()}'",
+                                        "type": "Expression"
+                                    }
+                                },
+                                "datasetParameters": {
+                                    "source2": {
+                                        "plSourceSGCust": {
+                                            "value": "@utcNow()",
+                                            "type": "Expression"
+                                        }
+                                    },
+                                    "source3": {
+                                        "plSourceSGOrders": {
+                                            "value": "@utcNow()",
+                                            "type": "Expression"
+                                        }
+                                    },
+                                    "sink1": {}
+                                }
+                            },
+                            "staging": {},
+                            "compute": {
+                                "coreCount": 8,
+                                "computeType": "General"
+                            },
+                            "traceLevel": "Fine"
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-01-20T19:20:37Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/dataflows/Final_Silver_toGOLD')]"
+            ]
+        },
+        {
+            "name": "[concat(parameters('factoryName'), '/PL_MASTER')]",
+            "type": "Microsoft.DataFactory/factories/pipelines",
+            "apiVersion": "2018-06-01",
+            "properties": {
+                "activities": [
+                    {
+                        "name": "Execute Pipeline1",
+                        "type": "ExecutePipeline",
+                        "dependsOn": [],
+                        "policy": {
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "pipeline": {
+                                "referenceName": "PL_onpremVm_to_bronze_1",
+                                "type": "PipelineReference"
+                            },
+                            "waitOnCompletion": true,
+                            "parameters": {}
+                        }
+                    },
+                    {
+                        "name": "Execute Pipeline2",
+                        "type": "ExecutePipeline",
+                        "dependsOn": [
+                            {
+                                "activity": "Execute Pipeline1",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "pipeline": {
+                                "referenceName": "PL_DF_Cust_2",
+                                "type": "PipelineReference"
+                            },
+                            "waitOnCompletion": true,
+                            "parameters": {}
+                        }
+                    },
+                    {
+                        "name": "Execute Pipeline3",
+                        "type": "ExecutePipeline",
+                        "dependsOn": [
+                            {
+                                "activity": "Execute Pipeline1",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "pipeline": {
+                                "referenceName": "PL_DF_Orders_3",
+                                "type": "PipelineReference"
+                            },
+                            "waitOnCompletion": true,
+                            "parameters": {}
+                        }
+                    },
+                    {
+                        "name": "Execute Pipeline4",
+                        "type": "ExecutePipeline",
+                        "dependsOn": [
+                            {
+                                "activity": "Execute Pipeline1",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "pipeline": {
+                                "referenceName": "PL_DF_EMP_4",
+                                "type": "PipelineReference"
+                            },
+                            "waitOnCompletion": true,
+                            "parameters": {}
+                        }
+                    },
+                    {
+                        "name": "Execute Pipeline5",
+                        "type": "ExecutePipeline",
+                        "dependsOn": [
+                            {
+                                "activity": "Execute Pipeline1",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "pipeline": {
+                                "referenceName": "PL_DF_DISCOUNTS_5",
+                                "type": "PipelineReference"
+                            },
+                            "waitOnCompletion": true,
+                            "parameters": {}
+                        }
+                    },
+                    {
+                        "name": "Execute Pipeline6",
+                        "type": "ExecutePipeline",
+                        "dependsOn": [
+                            {
+                                "activity": "Execute Pipeline2",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            },
+                            {
+                                "activity": "Execute Pipeline4",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            },
+                            {
+                                "activity": "Execute Pipeline3",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            },
+                            {
+                                "activity": "Execute Pipeline5",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "pipeline": {
+                                "referenceName": "PL_DF_Silver_toGOLD_6",
+                                "type": "PipelineReference"
+                            },
+                            "waitOnCompletion": true,
+                            "parameters": {}
+                        }
+                    },
+                    {
+                        "name": "Execute Pipeline7",
+                        "type": "ExecutePipeline",
+                        "dependsOn": [
+                            {
+                                "activity": "Execute Pipeline6",
+                                "dependencyConditions": [
+                                    "Succeeded"
+                                ]
+                            }
+                        ],
+                        "policy": {
+                            "secureInput": false
+                        },
+                        "userProperties": [],
+                        "typeProperties": {
+                            "pipeline": {
+                                "referenceName": "PL_gold_tosqldb_7",
+                                "type": "PipelineReference"
+                            },
+                            "waitOnCompletion": true,
+                            "parameters": {}
+                        }
+                    }
+                ],
+                "policy": {
+                    "elapsedTimeMetric": {}
+                },
+                "annotations": [],
+                "lastPublishTime": "2026-01-20T19:20:38Z"
+            },
+            "dependsOn": [
+                "[concat(variables('factoryId'), '/pipelines/PL_onpremVm_to_bronze_1')]",
+                "[concat(variables('factoryId'), '/pipelines/PL_DF_Cust_2')]",
+                "[concat(variables('factoryId'), '/pipelines/PL_DF_Orders_3')]",
+                "[concat(variables('factoryId'), '/pipelines/PL_DF_EMP_4')]",
+                "[concat(variables('factoryId'), '/pipelines/PL_DF_DISCOUNTS_5')]",
+                "[concat(variables('factoryId'), '/pipelines/PL_DF_Silver_toGOLD_6')]",
+                "[concat(variables('factoryId'), '/pipelines/PL_gold_tosqldb_7')]"
+            ]
+        }
+    ]
+}
